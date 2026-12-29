@@ -95,7 +95,7 @@ export async function withChain(run) {
       const data = contract.interface.encodeFunctionData(method, args);
       return transact(who, contract.target, data, name, limit, success);
     }
-    return await run({ rpc, provider, deploy, at, send, roles, txs });
+    return await run({ rpc, provider, deploy, at, send, roles, txs, transact });
   } finally {
     provider?.destroy();
     if (proc.exitCode === null && proc.pid) {
@@ -106,7 +106,7 @@ export async function withChain(run) {
   }
 }
 
-export async function deployProfile(ctx, version = 3) {
+export async function deployProfile(ctx, version = 3, bindingVerifier) {
   const { rpc, deploy, at, send, roles } = ctx;
   const { admin, issuer, controller } = roles;
   let hashes, verifier, h, sbt;
@@ -114,7 +114,7 @@ export async function deployProfile(ctx, version = 3) {
     hashes = await deploy('PoseidonBN254');
     const factory = await deploy('NamespaceFactory', [hashes.target]);
     sbt = await deploy('EvolvingSBTV03', [admin.address, factory.target]);
-    verifier = await deploy('BindingFixtureVerifier', [], 'TestBinding');
+    verifier = bindingVerifier ?? await deploy('BindingFixtureVerifier', [], 'TestBinding');
     const bytecode = await rpc('eth_getCode', [verifier.target, 'latest']);
     h = await deploy('HolderBindingRegistry', [hashes.target, verifier.target, keccak256(bytecode)]);
   } else {

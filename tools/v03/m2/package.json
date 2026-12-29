@@ -1,0 +1,9 @@
+{
+  "name": "erc8498-m2-local-proofs",
+  "version": "0.3.0-m2",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "snarkjs": "0.7.6"
+  }
+}

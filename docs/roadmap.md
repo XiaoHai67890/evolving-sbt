@@ -26,11 +26,13 @@ The [M0 candidate](../spec/v03/README.md) defines an optional, independently ver
 |---|---|---|
 | M0 | Encoding and interoperability candidate | Reproduce the vectors with `make v03-vectors` and review the same manifest across components. |
 | M1 | [Transactional state synchronization](v0.3-m1-state.zh-CN.md) | Run `make v03-state` to rebuild all three trees and check permissions, revocation, rollback, capacity and transaction costs. |
-| M2 | Holder binding and private admission | Verify real proofs locally and on chain, including per-signal substitutions. |
+| M2 | [Holder binding and private admission proofs](v0.3-m2-proofs.zh-CN.md) | Use `make v03-proofs` for local proof checks and `make v03-compare` for [direct verifier benchmarks](v0.3-m2-comparison.zh-CN.md). |
 | M3 | Two simulated entrances | Run the six scenarios with actual proofs, shared consumption and receipt checks. |
 | M4 | Mobile scanning | Measure proving, refresh, transaction cost, confirmation and recovery on real devices. |
 
-M1 uses a test fixture for binding and an in-memory public event journal. The next milestone is to implement the real proof relations and verifiers. A presentation must connect recognized claims to the current accepted credential state, current local record status, external non-revocation dependencies, and one consistent subject. A holder's possession of unrelated valid claims is insufficient.
+The [proposed M2-00 evaluation](https://ethereum-magicians.org/t/erc-8498-namespaced-state-transitions-for-sbts/30361/15) covers proof system selection and compatibility. Keep the Groth16/BN254 experiment as a functional and historical cost reference only. Future implementations should preserve the holder and eligibility checks and rerun the private reselection comparison.
+
+M1 uses a test fixture for binding and an in-memory public event journal. The M2 runner injects a real verifier into a separate local deployment and builds witnesses from M1 replay. The caller must still enforce the current validity root, allowed historical roots, session and policy at execution time. M3 will make these checks part of the same transaction as redemption.
 
 Future milestones must use those synchronized states for private selection, witness refresh and redemption. Measure which identifiers, events, timing, and application interactions remain linkable.
 

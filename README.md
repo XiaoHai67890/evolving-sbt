@@ -8,7 +8,9 @@ This repository accompanies the [ERC-8498 proposal](https://github.com/ethereum/
 
 v0.1 用签名验证经历的追加和纠错。v0.2 让机构逐条撤回认可，活动方用同一份历史重算资格，并在入场时核销一次权益。公开演示覆盖 A、B 两项贡献、容量耗尽后的撤销，以及两个入口共用同一本核销账。[中文方案与复现步骤](docs/v0.2-revocation-and-admission.zh-CN.md)
 
-The [v0.3 M0 candidate](spec/v03/README.md) defines an optional private admission profile. [M1](docs/v0.3-m1-state.zh-CN.md) adds a separate deployment with three public trees, atomic credential and revocation updates, and a wallet that replays public events. The core interface stays at `0x86ebb4d4`. Holder registration tests use an isolated fixture. Real Groth16 proofs and private admission are pending.
+The [v0.3 M0 candidate](spec/v03/README.md) defines an optional private admission profile. [M1](docs/v0.3-m1-state.zh-CN.md) adds a separate deployment with three public trees, atomic credential and revocation updates, and a wallet that replays public events. The core interface stays at `0x86ebb4d4`. M1 registration tests use a fixture.
+
+[M2](docs/v0.3-m2-proofs.zh-CN.md) checks holder binding and private reselection on local Anvil and [compares four verifiers](docs/v0.3-m2-comparison.zh-CN.md). **Local experiments only.** Following the [Ethereum Foundation warning](https://blog.ethereum.org/2026/12/06/bn254-security-warning), use Groth16 on BN254 only as a historical benchmark with synthetic data. Gate authorization and redemption remain M3 work.
 
 [v0.3 M1 开发与验收](docs/v0.3-m1-state.zh-CN.md)包含三树同步、满槽撤回、重组恢复及[逐笔 Gas 对照](reports/v03/m1.json)。所有样例均为公开测试数据。
 
@@ -18,6 +20,8 @@ With Node.js 22.12+ (22.x), npm, Python 3, make, Foundry 1.7.1 and the pinned So
 make v03-vectors  # M0 interoperability checks
 make v03-state    # M1, all Solidity tests and the gas comparison
 make v03-all      # both targets, both legacy demos and Python receipt tests
+make v03-proofs   # separate M2 run, local development parameters only
+make v03-compare  # paired verifier gas, deployment and context preparation costs
 ```
 
 ## What this repository tests
