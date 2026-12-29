@@ -16,7 +16,7 @@ const circom = 'tools/v03/node_modules/.bin/circom2';
 const compileFlags = ['-l', 'tools/v03/node_modules', '--O2', '--r1cs', '--wasm', '--sym'];
 const solidity = ['--use', '0.8.30', '--evm-version', 'cancun', '--optimize', '--optimizer-runs', '200'];
 const units = Object.keys(SIGNALS);
-const sources = ['Binding', ...units].map(n => 'circuits/v03/' + n + '.circom');
+const sources = ['Binding', 'Eligibility', ...units].map(n => 'circuits/v03/' + n + '.circom');
 const deps = ['tools/v03/package-lock.json', 'tools/v03/m2/package-lock.json', 'wallet/v03/package-lock.json'];
 const tooling = ['parameters', 'setup', 'verifier'].map(n => 'tools/v03/m2/' + n + '.mjs');
 export const artifact = (dir, name) => json(dir + '/out/' + name + '.sol/' + name + '.json');

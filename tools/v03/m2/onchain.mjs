@@ -9,6 +9,7 @@ import { artifact } from './setup.mjs';
 import { admission, binding } from './witness.mjs';
 import { boundaries } from './checks.mjs';
 import { select } from './select.mjs';
+import { snapshotChecks } from './snapshot-checks.mjs';
 
 async function deploy(ctx, dir, name) {
   const { abi, bytecode, deployedBytecode } = artifact(dir, name);
@@ -85,7 +86,14 @@ async function register(p, bind, report) {
   await reject(p.h, bob, args, 'X06.02.repeat', 'AlreadyBound');
   const aliceProof = await bind.prove(binding(ka, session(p, alice).bindingContext));
   await p.send(alice, p.h, 'bind', [ka.commitment, aliceProof.points], 'bind.alice');
-  report.X06 = ['one leaf', 'repeat', 'account', 'registry', 'chain context (direct)', 'commitment'];
+  report.X06 = {
+    'X06.01': { testedAt: 'registry', observed: 'HolderBound', receipt: 'X06.01.bind' },
+    'X06.02': { testedAt: 'registry', observed: 'AlreadyBound', receipt: 'X06.02.repeat' },
+    'X06.03': { testedAt: 'verifier', observed: false, receipt: 'X06.03.account' },
+    'X06.04': { testedAt: 'verifier', observed: false, receipt: 'X06.04.registry' },
+    'X06.05': { testedAt: 'verifier', observed: false },
+    'X06.06': { testedAt: 'verifier', observed: false, receipt: 'X06.06.commitment' },
+  };
   return { kb, ka };
 }
 
@@ -122,10 +130,11 @@ async function subjectChecks(admit, keys, data, statement, report) {
   }
   const mixed = admission(keys.ka, { ...material, holder: alice.holder }, [a, b], statement);
   await assert.rejects(admit.witness(mixed));
-  for (const second of [token.records[1], policy.records[1], a]) {
+  report.D1 = { 'D1.02': { testedAt: 'circuit', observed: 'witness rejected' } };
+  for (const [id, second] of [['D1.03', token.records[1]], ['D1.04', policy.records[1]], ['D1.05', a]]) {
     await assert.rejects(admit.witness(admission(keys.kb, material, [a, second], statement)));
+    report.D1[id] = { testedAt: 'circuit', observed: 'witness rejected' };
   }
-  report.D1 = ['verified', 'holder', 'token', 'policy', 'duplicate'];
   report.rejectedWitnesses = await boundaries(admit, keys.kb, material, statement);
 }
 
@@ -136,32 +145,36 @@ async function substitutions(p, admit, verifiers, wrong, original, roots, report
   const replacements = [(signals[0] + 1n) % FR, roots.H, roots.A, roots.V,
     session(p, bob, {}, {}, { policyId: id('other-policy') }).policyTag,
     session(p, bob, { benefitId: id('workshop') }).scope, 1n, signals[7] + 1n, changed.sessionDigestField];
-  const reject = async (pts, values) => {
+  report.X07 = {};
+  const reject = async (pts, values, caseId, checkName) => {
     for (const verifier of verifiers) await check(p, verifier, pts, values, false);
+    if (caseId) report.X07[caseId] = { check: checkName, testedAt: 'verifier', observed: false };
   };
   for (const [i, next] of replacements.entries()) {
     assert.notEqual(signals[i], next);
     const altered = signals.with(i, next);
     assert.equal(await groth16.verify(admit.vk, altered, proof), false);
-    await reject(points, altered);
+    await reject(points, altered, 'X07.0' + (i + 1), SIGNALS.PrivateAdmission[i]);
   }
-  await reject(points, signals.with(0, FR));
+  await reject(points, signals.with(0, FR), 'X07.10', 'Fr');
   const [a, b, c] = points;
-  await reject([a.with(0, FP), b, c], signals);
-  await reject([a, b.map(pair => pair.toReversed()), c], signals);
+  await reject([a.with(0, FP), b, c], signals, 'X07.11', 'Fp');
+  await reject([a, b.map(pair => pair.toReversed()), c], signals, 'X07.12', 'B order');
   await check(p, wrong, points, signals, false);
+  report.X07['X07.13'] = { check: 'other VK', testedAt: 'verifier', observed: false };
   // Second valid re-signing changes only nonce, X07.14, independently of X07.09.
   const renewed = session(p, bob, { nonce: toBeHex(3, 16) });
-  await reject(points, signals.with(8, renewed.sessionDigestField));
+  await reject(points, signals.with(8, renewed.sessionDigestField), 'X07.14', 're-signed nonce');
   for (const t of [0n, 3n]) await reject(points, signals.with(6, t));
   for (const i of [0, 1, 2]) {
     const zero = [0n, 0n];
     await reject(points.with(i, i === 1 ? [zero, zero] : zero), signals);
   }
-  report.X07 = [...SIGNALS.PrivateAdmission, 'Fr', 'Fp', 'B order', 'other VK', 're-signed nonce'];
 }
 
-export async function exercise(ctx, dir, bind, admit, report) {
+export { deploy, check, measure, session, substitutions };
+
+export async function exercise(ctx, dir, bind, admit, report, compare) {
   const bindingVerifier = await deploy(ctx, dir, 'HolderBindVerifier');
   const reference = await deploy(ctx, dir, 'PrivateAdmissionVerifier');
   const threshold = await deploy(ctx, dir, 'ThresholdVerifier');
@@ -196,6 +209,7 @@ export async function exercise(ctx, dir, bind, admit, report) {
     return result;
   };
   const ab = await prove('before.AB', choose(data.sync, sessionAB));
+  report.D1['D1.01'] = { testedAt: 'verifier', observed: true, receipt: 'before.AB.reference' };
   const ac = await prove('before.AC', { material: data.material,
     rows: [data.material.records[0], data.material.records[2]] });
   assert.deepEqual(ab.signals, ac.signals);
@@ -244,6 +258,10 @@ export async function exercise(ctx, dir, bind, admit, report) {
     oldProofAtOldRoot: true, oldProofAtCurrentRoot: false,
     ABWitnessAtCurrentRoot: false, equalPublicSignalsAfterRefresh: true, revision: String(revision),
     oldValidityRoot: String(before.V.root), currentValidityRoot: String(after.V.root) };
+  if (compare) {
+    await compare({ p, dir, bind, admit, report, data, keys, roots, wrong, reference,
+      sessionAB, samples: [ab, ac, refreshed, retained, first, workshop] });
+  }
   // Remove C as well. Two separate credentials must never be pooled.
   await p.send(issuer, p.r, 'revoke', [1, 2, 1, data.C[1]], 'revoke.C');
   await data.sync.sync();
@@ -254,5 +272,9 @@ export async function exercise(ctx, dir, bind, admit, report) {
   assert.equal(choose(data.sync, sessionAB), undefined);
   assert.equal(choose(data.sync, single).material.live.tokenId, 1n);
   report.selection = { coldRestore: true, fallbackToken: true, noPooling: true };
+  report.snapshots = await snapshotChecks(p, data.sync, keys.kb, single, admit, async (points, signals) => {
+    for (const verifier of [reference, threshold]) await check(p, verifier, points, signals, true);
+  });
+  console.log('Wallet snapshot and Presentation checks passed.');
   report.receipts = ctx.txs;
 }

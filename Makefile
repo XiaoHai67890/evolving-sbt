@@ -44,7 +44,7 @@ v03-all:
 	forge script script/DemoV02.s.sol:DemoV02
 	python3 -B -m unittest discover -s test -p 'test_check_admission.py'
 
-.PHONY: v03-proofs
+.PHONY: v03-proofs v03-compare
 
 M2_DIR := tools/v03/m2
 M2_DEPS := $(M2_DIR)/node_modules/.m2-deps
@@ -53,6 +53,6 @@ $(M2_DEPS): $(M2_DIR)/package.json
 	npm install --prefix $(M2_DIR) --ignore-scripts --no-fund --no-audit --package-lock=true
 	touch $@
 
-v03-proofs: v03-deps $(M1_DEPS) $(M2_DEPS)
+v03-proofs v03-compare: v03-deps $(M1_DEPS) $(M2_DEPS)
 	forge build --quiet
-	node --experimental-strip-types $(M2_DIR)/run.mjs
+	node --experimental-strip-types $(M2_DIR)/run.mjs $(if $(filter v03-compare,$@),--compare)
